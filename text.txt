@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SiteLevels v1.1</title>
+
+<style>
+body {
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    margin: 0;
+    padding: 15px;
+    background: #000;
+    color: white;
+}
+
+h1 {
+    text-align: center;
+}
+
+.section {
+    margin-top: 25px;
+    padding: 15px;
+    background: #1c1c1e;
+    border-radius: 14px;
+}
+
+label {
+    font-size: 14px;
+    opacity: 0.8;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    margin-top: 6px;
+    margin-bottom: 12px;
+    font-size: 18px;
+    border-radius: 10px;
+    border: none;
+}
+
+button {
+    width: 100%;
+    padding: 16px;
+    font-size: 18px;
+    border-radius: 12px;
+    border: none;
+    background: #0a84ff;
+    color: white;
+    margin-top: 8px;
+}
+
+.clear-btn {
+    background: #444;
+}
+
+.result {
+    margin-top: 12px;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.meta {
+    font-size: 14px;
+    opacity: 0.8;
+    margin-bottom: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SiteLevels v1.1</h1>
+
+<div class="section">
+<h2>Job Details</h2>
+
+<label>Job Name</label>
+<input type="text" id="jobName">
+
+<label>Location / Chainage</label>
+<input type="text" id="location">
+
+<label>Structure / Pit</label>
+<input type="text" id="structure">
+
+<label>Operator</label>
+<input type="text" id="operator">
+</div>
+
+<div class="section">
+<h2>Set Levels (TBM)</h2>
+
+<label>TBM RL (m)</label>
+<input type="number" step="0.001" id="tbm">
+
+<label>Backshot (m)</label>
+<input type="number" step="0.001" id="backshot">
+
+<label>Design RL (m)</label>
+<input type="number" step="0.001" id="design">
+
+<button onclick="calculateTBM()">Calculate</button>
+<button class="clear-btn" onclick="clearTBM()">Clear</button>
+
+<div class="result" id="tbmResult"></div>
+</div>
+
+<div class="section">
+<h2>Grade / Slope</h2>
+
+<label>
+<input type="radio" name="mode" value="rl" checked onchange="toggleMode()"> Use RL Points
+</label>
+<br>
+<label>
+<input type="radio" name="mode" value="rise" onchange="toggleMode()"> Enter Rise Directly
+</label>
+
+<div id="rlMode">
+<label>RL Start (m)</label>
+<input type="number" step="0.001" id="rlStart">
+
+<label>RL End (m)</label>
+<input type="number" step="0.001" id="rlEnd">
+</div>
+
+<div id="riseMode" style="display:none;">
+<label>Rise (m)</label>
+<input type="number" step="0.001" id="riseInput">
+</div>
+
+<label>Run (m)</label>
+<input type="number" step="0.001" id="run">
+
+<button onclick="calculateGrade()">Calculate</button>
+<button class="clear-btn" onclick="clearGrade()">Clear</button>
+
+<div class="result" id="gradeResult"></div>
+</div>
+
+<script>
+
+function getMeta() {
+    let now = new Date();
+    return `
+        <div class="meta">
+        Job: ${document.getElementById("jobName").value || "-"}<br>
+        Location: ${document.getElementById("location").value || "-"}<br>
+        Structure: ${document.getElementById("structure").value || "-"}<br>
+        Operator: ${document.getElementById("operator").value || "-"}<br>
+        Date: ${now.toLocaleDateString()}<br>
+        Time: ${now.toLocaleTimeString()}
+        </div>
+    `;
+}
+
+function calculateTBM() {
+    let tbm = parseFloat(document.getElementById("tbm").value);
+    let backshot = parseFloat(document.getElementById("backshot").value);
+    let design = parseFloat(document.getElementById("design").value);
+
+    if (isNaN(tbm) || isNaN(backshot) || isNaN(design)) {
+        document.getElementById("tbmResult").innerHTML = "Enter all values";
+        return;
+    }
+
+    let IH = tbm + backshot;
+    let diff = IH - design;
+    let mm = diff * 1000;
+
+    let result = getMeta();
+    result += `IH: ${IH.toFixed(3)} m<br>`;
+
+    if (mm > 0) {
+        result += `CUT: ${mm.toFixed(0)} mm`;
+    } else if (mm < 0) {
+        result += `FILL: ${Math.abs(mm).toFixed(0)} mm`;
+    } else {
+        result += `On Level`;
+    }
+
+    document.getElementById("tbmResult").innerHTML = result;
+}
+
+function toggleMode() {
+    let mode = document.querySelector('input[name="mode"]:checked').value;
+    document.getElementById("rlMode").style.display = mode === "rl" ? "block" : "none";
+    document.getElementById("riseMode").style.display = mode === "rise" ? "block" : "none";
+}
+
+function calculateGrade() {
+    let run = parseFloat(document.getElementById("run").value);
+
+    if (isNaN(run) || run <= 0) {
+        document.getElementById("gradeResult").innerHTML = "Run must be greater than zero";
+        return;
+    }
+
+    let mode = document.querySelector('input[name="mode"]:checked').value;
+    let rise;
+
+    if (mode === "rl") {
+        let start = parseFloat(document.getElementById("rlStart").value);
+        let end = parseFloat(document.getElementById("rlEnd").value);
+
+        if (isNaN(start) || isNaN(end)) {
+            document.getElementById("gradeResult").innerHTML = "Enter both RL values";
+            return;
+        }
+
+        rise = start - end;
+    } else {
+        rise = parseFloat(document.getElementById("riseInput").value);
+        if (isNaN(rise)) {
+            document.getElementById("gradeResult").innerHTML = "Enter rise value";
+            return;
+        }
+    }
+
+    let direction = rise > 0 ? "Falling" : (rise < 0 ? "Rising" : "Level");
+    rise = Math.abs(rise);
+
+    let result = getMeta();
+
+    if (rise === 0) {
+        result += "Level (0%)";
+        document.getElementById("gradeResult").innerHTML = result;
+        return;
+    }
+
+    let percent = (rise / run) * 100;
+    let mmPerMetre = (rise / run) * 1000;
+    let oneInX = run / rise;
+
+    result += `
+        ${direction}<br>
+        ${percent.toFixed(2)} %<br>
+        ${mmPerMetre.toFixed(1)} mm/m<br>
+        1 in ${oneInX.toFixed(1)}
+    `;
+
+    document.getElementById("gradeResult").innerHTML = result;
+}
+
+function clearTBM() {
+    document.getElementById("tbmResult").innerHTML = "";
+}
+
+function clearGrade() {
+    document.getElementById("gradeResult").innerHTML = "";
+}
+
+</script>
+
+</body>
+</html>
